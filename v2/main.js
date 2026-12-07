@@ -250,7 +250,7 @@ function baseLayout(content) {
           : ""
       }
 
-      <main class="relative z-10 view-enter ${isVerseDetail ? "verse-detail-main px-4 pb-4 pt-2" : isConfirmation ? "confirmation-main px-4 pt-2" : "px-4 pb-28 pt-2"}">${content}</main>
+      <main class="relative z-10 view-enter ${isVerseDetail ? "verse-detail-main px-4 pt-2" : isConfirmation ? "confirmation-main px-4 pt-2" : "px-4 pb-28 pt-2"}">${content}</main>
       ${isVerseDetail || isConfirmation ? "" : bottomNav()}
     </div>
   `;
