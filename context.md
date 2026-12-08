@@ -99,7 +99,7 @@
 - El diagnóstico de categorías duplicadas devolvió cero filas; no se ejecutó la migración de normalización porque no había duplicados.
 - El panel administra clientes y eventos en Supabase; los enlaces finales deben apuntar a `https://catalogodeversos.netlify.app/?slug={slug}`, sin la ruta temporal `/v2` ni el dominio del panel `artnprint-admin.netlify.app`.
 - Se eliminaron las páginas auxiliares de administración de eventos dentro de `v2` para evitar duplicar ese flujo.
-- `index.html` fue sustituido por la entrada del catálogo V2; la versión anterior se conserva en `legacy/index.html`.
+- `index.html` fue sustituido por la entrada del catálogo V2; la versión anterior (`legacy/index.html` y V1) fue retirada posteriormente del repositorio.
 - Vite publica solo el catálogo raíz; los recursos del catálogo viven en `public/assets`.
 - Las credenciales de Supabase se leen desde `VITE_CATALOGO_SUPABASE_URL` y `VITE_CATALOGO_SUPABASE_ANON_KEY`, configuradas en Netlify.
 

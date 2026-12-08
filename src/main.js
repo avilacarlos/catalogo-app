@@ -5,9 +5,9 @@
    /slug -> evento -> categoría -> versos -> favoritos/selección
 
    IMPORTANTE:
-   - Para este MVP RLS está desactivado, como se acordó.
    - Usa solamente la publishable/anon key, NUNCA service_role.
-   - Antes de producción habrá que implementar RLS.
+   - El acceso a eventos, favoritos y selecciones pasa por RPCs SECURITY DEFINER
+     para mantener RLS activo sin exponer tablas privadas al cliente.
    ========================================================= */
 
 import { createClient } from "@supabase/supabase-js";
@@ -72,33 +72,14 @@ function getEventSlug() {
 
 async function loadCatalog(slug) {
   try {
-    const { data: event, error } = await supabaseClient
-      .from("eventos")
-      .select(
-        `
-        id,
-        cliente_id,
-        categoria_id,
-        festejado,
-        slug,
-        estado,
-        notas,
-        clientes (
-          nombre
-        ),
-        categorias_verso (
-          id,
-          nombre,
-          slug
-        )
-      `,
-      )
-      .eq("slug", slug)
-      .maybeSingle();
+    const { data: catalog, error } = await supabaseClient.rpc(
+      "obtener_catalogo_por_slug",
+      { p_slug: slug },
+    );
 
     if (error) throw error;
 
-    if (!event) {
+    if (!catalog) {
       renderError(
         "Catálogo no encontrado",
         "El enlace no corresponde a un catálogo disponible.",
@@ -106,7 +87,7 @@ async function loadCatalog(slug) {
       return;
     }
 
-    if (event.estado === "borrador") {
+    if (catalog.estado === "borrador") {
       renderError(
         "Catálogo en preparación",
         "Este catálogo todavía no está disponible.",
@@ -114,7 +95,7 @@ async function loadCatalog(slug) {
       return;
     }
 
-    if (event.estado === "cerrado" || event.estado === "archivado") {
+    if (catalog.estado === "cerrado" || catalog.estado === "archivado") {
       renderError(
         "Catálogo no disponible",
         "Este catálogo ya no se encuentra disponible para consulta.",
@@ -122,10 +103,14 @@ async function loadCatalog(slug) {
       return;
     }
 
-    state.event = event;
-    state.category = event.categorias_verso;
+    state.event = catalog.evento;
+    state.category = catalog.categoria;
+    state.favorites = new Set((catalog.favoritos || []).map(Number));
+    state.selectedVerseId = catalog.selected_verse_id
+      ? Number(catalog.selected_verse_id)
+      : null;
 
-    await Promise.all([loadVerses(), loadFavorites(), loadSelection()]);
+    await loadVerses();
 
     render();
   } catch (error) {
@@ -135,47 +120,19 @@ async function loadCatalog(slug) {
 }
 
 async function loadVerses() {
-  const categoryName = state.category?.nombre;
-  if (!categoryName)
+  const categoryId = state.event?.categoria_id || state.category?.id;
+  if (!categoryId) {
     throw new Error("El evento no tiene una categoría válida.");
+  }
 
-  /*
-    TRANSICIÓN:
-    La tabla "versos" actual todavía utiliza texto en "categoria".
-    Después de migrarla, esta consulta cambiará a:
-    .eq('categoria_id', state.event.categoria_id)
-  */
   const { data, error } = await supabaseClient
     .from("versos")
-    // Compatibilidad con la tabla actual: categoria/codigo/contenido.
-    // ilike evita problemas por "boda" vs "Boda".
-    .select("id, categoria, codigo, contenido")
+    .select("id, categoria_id, codigo, contenido")
+    .eq("categoria_id", categoryId)
     .order("id", { ascending: true });
 
   if (error) throw error;
-  const acceptedCategories = legacyCategoryAliases(state.category);
-  state.verses = (data || []).filter((verse) =>
-    acceptedCategories.has(normalizeCategory(verse.categoria)),
-  );
-}
-
-function legacyCategoryAliases(category) {
-  const slug = normalizeCategory(category?.slug);
-  const name = normalizeCategory(category?.nombre);
-  const aliases = new Set([name, slug]);
-
-  if (slug.includes("xv") || name.includes("xv")) {
-    aliases.add("xv");
-    aliases.add("xv anos");
-  }
-  if (slug.includes("boda") || name.includes("boda")) aliases.add("boda");
-  if (slug.includes("baut") || name.includes("baut")) aliases.add("bautizo");
-  if (slug.includes("esquel") || name.includes("esquel") || slug === "varios") {
-    aliases.add("varios");
-    aliases.add("esquelas");
-  }
-
-  return aliases;
+  state.verses = data || [];
 }
 
 function normalizeCategory(value) {
@@ -184,27 +141,6 @@ function normalizeCategory(value) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-}
-
-async function loadFavorites() {
-  const { data, error } = await supabaseClient
-    .from("favoritos")
-    .select("verso_id")
-    .eq("evento_id", state.event.id);
-
-  if (error) throw error;
-  state.favorites = new Set((data || []).map((x) => Number(x.verso_id)));
-}
-
-async function loadSelection() {
-  const { data, error } = await supabaseClient
-    .from("selecciones")
-    .select("id, verso_id, estado")
-    .eq("evento_id", state.event.id)
-    .maybeSingle();
-
-  if (error) throw error;
-  state.selectedVerseId = data?.verso_id ? Number(data.verso_id) : null;
 }
 
 /* ========================= VIEWS ========================= */
@@ -322,10 +258,7 @@ function renderHome() {
       <p class="mt-2 font-sans text-[clamp(14px,4.5vw,22px)] text-[#5f5863] leading-relaxed text-center">
         ${homeWelcomeMessage(state.category, categoryTitle)}
       </p>
-
-
-
-
+    </div>
 
     <!-- 3. ILUSTRACIÓN (BODA.WEBP) + BOTÓN COMENZAR -->
     <div class="flex flex-col items-center justify-center w-full shrink-0 pb-1 gap-2">
@@ -452,7 +385,7 @@ function renderVerse() {
         ${icon("arrow-left", "h-7 w-7")}
       </button>
       <div class="text-center">
-        <h1 class="font-display text-[7vw] font- uppercase text-ap-ink bla px-2 py-1 bg-white/70 rounded-full shadow-soft">
+        <h1 class="font-display text-[7vw] uppercase text-ap-ink bla px-2 py-1 bg-white/70 rounded-full shadow-soft">
           ${escapeHTML(categoryTitle)}
         </h1>
         <p class="mt-2 text-[4vw] pin text-ap-roseDark">
@@ -513,7 +446,7 @@ function renderVerse() {
 
       <div class="verse-detail-footer relative z-10 flex shrink-0 items-center justify-between border-t border-ap-line/70">
         <button data-prev-verse
-          class="flex items-center gap-1 px-2 py-2 font-display text-4vw text-slate-700 sla disabled:opacity-30"
+          class="flex items-center gap-1 px-2 py-2 font-display text-[4vw] text-slate-700 sla disabled:opacity-30"
           ${state.currentVerseIndex === 0 ? "disabled" : ""}>
           ${icon("arrow-left", "h-4 w-4")} Anterior
         </button>
@@ -523,7 +456,7 @@ function renderVerse() {
         </button>
 
         <button data-next-verse
-          class="flex items-center gap-1 px-2 py-2 font-display text-4vw text-slate-700 sla disabled:opacity-30"
+          class="flex items-center gap-1 px-2 py-2 font-display text-[4vw] text-slate-700 sla disabled:opacity-30"
           ${state.currentVerseIndex === state.verses.length - 1 ? "disabled" : ""}>
           Siguiente ${icon("arrow-right", "h-4 w-4")}
         </button>
@@ -571,7 +504,7 @@ function renderFavorites() {
         </p>
 
           <button data-open-verse="${originalIndex}"
-            class="mt-3 flex w-fit self-end items-center justify-center gap-2 rounded-full bg-[#f4e2e0] hover:bg-[#ebd5d3] px-5 py-2.5 font-display text-sm font-semibold text-[#b9637c] transition-colors shadow-sm pin py-2.5">
+            class="mt-3 flex w-fit self-end items-center justify-center gap-2 rounded-full bg-[#f4e2e0] hover:bg-[#ebd5d3] px-5 py-2.5 font-display text-sm font-semibold text-[#b9637c] transition-colors shadow-sm pin">
             Ver completo ${icon("arrow-right", "h-4 w-4")}
           </button>
         </div>
@@ -628,11 +561,6 @@ function renderConfirmation() {
       <p class="mt-2 max-w-[310px] text-base leading-7 text-slate-600">
         El verso <strong class="font-semibold text-ap-roseDark">${escapeHTML(verse?.codigo || "")}</strong>
         se ha registrado ${confirmationRegistrationSuffix(state.category)}
-      </p>
-
-      <p class="hidden mt-4 max-w-[250px] text-base leading-7 text-slate-600 ">
-        El verso <strong class="font-semibold text-ap-roseDark">${escapeHTML(verse?.codigo || "")}</strong>
-        se ha registrado  para tu invitación.
       </p>
 
       <img src="/assets/separador.webp" alt="Flor" class="my-4 h-6 w-auto">
@@ -721,26 +649,21 @@ function bindActions() {
 }
 
 async function toggleFavorite(verseId) {
-  const wasFavorite = state.favorites.has(verseId);
-
   try {
-    if (wasFavorite) {
-      const { error } = await supabaseClient
-        .from("favoritos")
-        .delete()
-        .eq("evento_id", state.event.id)
-        .eq("verso_id", verseId);
+    const { data, error } = await supabaseClient.rpc(
+      "alternar_favorito_catalogo",
+      {
+        p_slug: state.event.slug,
+        p_verso_id: verseId,
+      },
+    );
 
-      if (error) throw error;
-      state.favorites.delete(verseId);
-    } else {
-      const { error } = await supabaseClient.from("favoritos").insert({
-        evento_id: state.event.id,
-        verso_id: verseId,
-      });
+    if (error) throw error;
 
-      if (error) throw error;
+    if (data?.favorited) {
       state.favorites.add(verseId);
+    } else {
+      state.favorites.delete(verseId);
     }
 
     render();
@@ -752,18 +675,19 @@ async function toggleFavorite(verseId) {
 
 async function selectVerse(verseId) {
   try {
-    const { error } = await supabaseClient.from("selecciones").upsert(
+    const { data, error } = await supabaseClient.rpc(
+      "seleccionar_verso_catalogo",
       {
-        evento_id: state.event.id,
-        verso_id: verseId,
-        estado: "seleccionado",
+        p_slug: state.event.slug,
+        p_verso_id: verseId,
       },
-      { onConflict: "evento_id" },
     );
 
     if (error) throw error;
 
-    state.selectedVerseId = verseId;
+    state.selectedVerseId = data?.selected_verse_id
+      ? Number(data.selected_verse_id)
+      : verseId;
     state.currentView = "confirmation";
     render();
   } catch (error) {
