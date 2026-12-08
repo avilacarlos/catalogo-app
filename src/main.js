@@ -31,6 +31,8 @@ const state = {
 };
 
 const app = document.getElementById("app");
+let verseAutoScrollFrame = null;
+let verseAutoScrollTimer = null;
 
 document.addEventListener("DOMContentLoaded", init);
 
@@ -146,6 +148,7 @@ function normalizeCategory(value) {
 /* ========================= VIEWS ========================= */
 
 function render() {
+  stopVerseAutoScroll();
   const isHome = state.currentView === "home";
   const isVerseDetail = state.currentView === "verse";
   const isConfirmation = state.currentView === "confirmation";
@@ -645,6 +648,67 @@ function bindActions() {
       state.currentVerseIndex++;
       render();
     }
+  });
+
+  if (state.currentView === "verse") {
+    startVerseAutoScroll();
+  }
+}
+
+function stopVerseAutoScroll() {
+  if (verseAutoScrollFrame) {
+    window.cancelAnimationFrame(verseAutoScrollFrame);
+    verseAutoScrollFrame = null;
+  }
+  if (verseAutoScrollTimer) {
+    window.clearTimeout(verseAutoScrollTimer);
+    verseAutoScrollTimer = null;
+  }
+}
+
+function startVerseAutoScroll() {
+  const scroller = document.querySelector(".verse-detail-scroll");
+  if (!scroller || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Espera al layout final para saber si el texto realmente rebasa el espacio.
+  verseAutoScrollFrame = window.requestAnimationFrame(() => {
+    verseAutoScrollFrame = null;
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    if (maxScroll <= 4) return;
+
+    let stoppedByUser = false;
+    const stopForUser = () => {
+      stoppedByUser = true;
+      stopVerseAutoScroll();
+    };
+    scroller.addEventListener("pointerdown", stopForUser, { once: true });
+    scroller.addEventListener("touchstart", stopForUser, { once: true, passive: true });
+    scroller.addEventListener("wheel", stopForUser, { once: true, passive: true });
+
+    const scrollDown = () => {
+      if (stoppedByUser || !scroller.isConnected) return;
+      const limit = scroller.scrollHeight - scroller.clientHeight;
+      const start = performance.now();
+      const duration = Math.max(3500, (limit / 14) * 1000);
+
+      const step = (now) => {
+        if (stoppedByUser || !scroller.isConnected) return;
+        const progress = Math.min((now - start) / duration, 1);
+        scroller.scrollTop = limit * progress;
+        if (progress < 1) {
+          verseAutoScrollFrame = window.requestAnimationFrame(step);
+        } else {
+          verseAutoScrollTimer = window.setTimeout(() => {
+            scroller.scrollTop = 0;
+            verseAutoScrollTimer = window.setTimeout(scrollDown, 800);
+          }, 1800);
+        }
+      };
+
+      verseAutoScrollFrame = window.requestAnimationFrame(step);
+    };
+
+    verseAutoScrollTimer = window.setTimeout(scrollDown, 900);
   });
 }
 
