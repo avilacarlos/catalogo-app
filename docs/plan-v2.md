@@ -8,21 +8,19 @@
 4. **Saltos de línea:** datos normalizados y visualización confirmada en el panel y el catálogo.
 5. **Categorías:** el diagnóstico de duplicados devolvió cero filas; no se requirió migración.
 
-## Corte a la V2 en la raíz — preparado, falta configurar producción
+## Catálogo consolidado en la raíz
 
 - `index.html` ahora es la entrada del catálogo V2.
-- Vite compila solo esa entrada; las páginas antiguas quedan fuera del build.
-- La entrada anterior se conserva en `legacy/index.html` para facilitar una reversión.
-- Los recursos V2 se sirven desde `v2/public/assets`; los recursos antiguos en `public` no se sobrescriben.
+- Vite compila solo esa entrada y las páginas antiguas fueron retiradas.
+- El código fuente vive en `src/` y los recursos en `public/assets`.
+- Las migraciones viven en `supabase/migrations`.
 - La V2 usa `VITE_CATALOGO_SUPABASE_URL` y `VITE_CATALOGO_SUPABASE_ANON_KEY`.
-- Netlify debe publicar el `dist` generado y definir esas dos variables.
+- Netlify publica el `dist` generado y ya tiene definidas esas dos variables.
 - Las rutas desconocidas vuelven a `/index.html`, permitiendo enlaces por slug en la raíz.
 
 ## Pendiente después del corte
 
-1. Definir las variables de Supabase en Netlify y desplegar.
-2. Probar enlaces reales `https://catalogodeversos.netlify.app/?slug={slug}` y validar favoritos, selección, compartir y móvil.
-3. Revisar accesibilidad y diseño final.
-4. Migrar `versos.categoria` a `categoria_id` cuando panel y catálogo estén listos.
-5. Habilitar RLS con políticas que separen acceso público y administración.
-6. Retirar definitivamente los archivos antiguos solo después de validar producción.
+1. Desplegar y probar enlaces reales `https://catalogodeversos.netlify.app/?slug={slug}`; validar favoritos, selección, compartir y móvil.
+2. Revisar accesibilidad y diseño final.
+3. Migrar `versos.categoria` a `categoria_id` cuando panel y catálogo estén listos.
+4. Habilitar RLS con políticas que separen acceso público y administración.

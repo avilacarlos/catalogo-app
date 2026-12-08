@@ -2,8 +2,9 @@
 
 ## Estado actual
 
-- El catálogo público se sirve desde la entrada raíz `index.html`; su implementación está en `v2`.
-- Las páginas antiguas se conservan en el repositorio, fuera del build, para permitir una reversión durante la validación.
+- El catálogo público se sirve desde la entrada raíz `index.html`.
+- Su implementación vive en `src/main.js` y `src/style.css`; los recursos estáticos viven en `public/assets`.
+- Las migraciones de Supabase están en `supabase/migrations` y la documentación del proyecto en `docs`.
 - La V2 utilizará el mismo proyecto de Supabase.
 - La tabla `versos` se conservará sin cambios durante la primera etapa.
 - El catálogo V2 funcionará mediante una URL personalizada basada en el `slug` de un evento.
@@ -29,7 +30,7 @@
 
 ## Pendientes
 
-1. Configurar `VITE_CATALOGO_SUPABASE_URL` y `VITE_CATALOGO_SUPABASE_ANON_KEY` en Netlify y desplegar el build raíz.
+1. Desplegar el build consolidado y validarlo en producción con enlaces por `slug`.
 2. Validar en producción los enlaces por `slug`, favoritos, selección, compartir y uso móvil.
 3. Migrar progresivamente `versos.categoria` a `versos.categoria_id` y confirmar que no queden dependencias antiguas.
 4. **Al final, habilitar RLS y crear políticas que separen el acceso administrativo del acceso del cliente.**
@@ -42,14 +43,14 @@
 - Se agrego `v2/02-test-data.sql` para crear un cliente y un evento demo reproducibles.
 - La URL de prueba sera `/demo-v2-art-print-7k2m`.
 - Supabase confirmo el evento demo activo con 34 versos disponibles.
-- La V2 ahora acepta pruebas locales mediante `/v2/?slug=demo-v2-art-print-7k2m`.
-- Se valido la sintaxis de `v2/main.js` y el build actual del proyecto termino correctamente; quedaron dos advertencias preexistentes sobre `auth-guard.js`.
+- El catálogo acepta pruebas locales mediante `/?slug=demo-v2-art-print-7k2m`.
+- Se validó la sintaxis de `src/main.js` y el build actual del proyecto terminó correctamente.
 - La pantalla de confirmacion ahora muestra “¡Verso elegido!” para distinguirla de favoritos.
 - Se agrego `eventos.html` al panel para consultar eventos, favoritos y verso elegido.
 - El panel ahora permite abrir el catalogo demo y copiar su URL.
 - El build del proyecto se valido correctamente; permanecen las advertencias existentes de `auth-guard.js` cargado como script clasico.
-- El panel de eventos se movio a `v2/eventos.html` y ya no depende de la sesion del panel antiguo.
-- La URL de prueba del panel V2 es `/v2/eventos.html`.
+- El panel de eventos se trasladó al proyecto de panel administrativo y ya no depende de la sesión del panel antiguo.
+- La administración de eventos no se publica dentro de este repositorio.
 - El error 401 del panel V2 se corrigio: la clave de Supabase estaba incompleta en `v2/eventos.js`.
 - Se elimino telefono y fecha del formulario de eventos.
 - El campo del evento paso a representar al `festejado`.
@@ -80,7 +81,7 @@
 
 ### Pendiente
 
-- Configurar el despliegue de `catalogodeversos.netlify.app` para publicar `v2` en la raíz del sitio.
+- Desplegar la estructura consolidada de `catalogodeversos.netlify.app` y validarla en producción.
 - Confirmar que el panel administrativo genera enlaces `https://catalogodeversos.netlify.app/?slug={slug}` y retirar el flujo antiguo después de validar la transición.
 - Mejorar el diseño visual del catálogo V2 y agregar arte/decoración.
 - Revisar accesibilidad, mensajes y pruebas en móvil.
@@ -99,5 +100,11 @@
 - El panel administra clientes y eventos en Supabase; los enlaces finales deben apuntar a `https://catalogodeversos.netlify.app/?slug={slug}`, sin la ruta temporal `/v2` ni el dominio del panel `artnprint-admin.netlify.app`.
 - Se eliminaron las páginas auxiliares de administración de eventos dentro de `v2` para evitar duplicar ese flujo.
 - `index.html` fue sustituido por la entrada del catálogo V2; la versión anterior se conserva en `legacy/index.html`.
-- Vite ahora publica solo el catálogo raíz; los recursos V2 están aislados en `v2/public/assets` y los recursos antiguos se conservan en `public`.
-- Las credenciales de Supabase se leen desde `VITE_CATALOGO_SUPABASE_URL` y `VITE_CATALOGO_SUPABASE_ANON_KEY`; falta configurarlas en Netlify.
+- Vite publica solo el catálogo raíz; los recursos del catálogo viven en `public/assets`.
+- Las credenciales de Supabase se leen desde `VITE_CATALOGO_SUPABASE_URL` y `VITE_CATALOGO_SUPABASE_ANON_KEY`, configuradas en Netlify.
+
+## Consolidación de V2
+
+- V1 y el puente temporal hacia `v2/` fueron retirados del repositorio.
+- Netlify tiene configuradas `VITE_CATALOGO_SUPABASE_URL` y `VITE_CATALOGO_SUPABASE_ANON_KEY` para todos los contextos de despliegue.
+- Las URLs públicas del catálogo usan `/?slug={slug}` o `/{slug}`.
