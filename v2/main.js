@@ -225,6 +225,10 @@ function render() {
   document.body.classList.toggle("is-confirmation", isConfirmation);
   document.documentElement.classList.toggle("is-confirmation", isConfirmation);
 
+  if (isVerseDetail) {
+    window.scrollTo(0, 0);
+  }
+
   if (state.currentView === "home") return renderHome();
   if (state.currentView === "list") return renderList();
   if (state.currentView === "verse") return renderVerse();
@@ -251,7 +255,7 @@ function baseLayout(content) {
   }
 
   app.innerHTML = `
-    <div class="app-shell relative mx-auto min-h-[100svh] overflow-x-hidden ${isVerseDetail ? "verse-detail-shell" : ""} ${isConfirmation ? "confirmation-shell" : ""}">
+    <div class="app-shell mx-auto overflow-x-hidden ${isVerseDetail ? "verse-detail-shell" : "relative min-h-[100svh]"} ${isConfirmation ? "confirmation-shell" : ""}">
       ${
         !isVerseDetail && !isConfirmation && state.currentView !== "list" && state.currentView !== "favorites"
           ? `
@@ -471,7 +475,7 @@ function renderVerse() {
       <img src="/assets/b02.webp" alt="" class="verse-detail-flower verse-detail-flower-bottom">
     </div>
 
-    <section class="verse-detail-layout relative flex h-full flex-col">
+    <section class="verse-detail-layout relative flex flex-col">
       <div class="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center py-2 text-center">
         <span class="rounded-full bg-ap-blush px-5 py-2 font-sans text-[4vw] font-bold  text-ap-roseDark">
           ${escapeHTML(verse.codigo)}
