@@ -227,40 +227,40 @@ function bottomNav() {
 }
 
 function renderHome() {
-  const displayName =
-    state.event.festejado || state.event.clientes?.nombre || "";
-  const greetingName = getFirstName(displayName);
+  const clientName = state.event.clientes?.nombre || state.event.festejado || "";
+  const greetingName = getFirstName(clientName);
+  const honoreeName = String(state.event.festejado || "").trim();
   const categoryTitle = state.category?.nombre || "Boda";
   const illustrationSrc = getCategoryIllustration(state.category);
 
   baseLayout(`
     <!-- 1. HEADER: Logo grande y slogan -->
-    <header class="flex flex-col items-center justify-center pt-1 shrink-0 py-4">
+    <header class="flex flex-col items-center justify-center pt-1 shrink-0 py-3">
       <img
         src="/assets/logo.webp"
         alt="Art & Print"
-        style="width: 75vw;  height: auto; max-height: 35svh; object-fit: contain;"
+        style="width: 72vw; height: auto; max-height: 31svh; object-fit: contain;"
         class="drop-shadow-sm select-none"
       >
-      <p class="mt-1 font-sans text-[11px] font-bold uppercase tracking-[0.1em] text-[#635c67] leading-tight text-center py-2">
+      <p class="mt-1 font-sans text-[11px] font-bold uppercase tracking-[0.1em] text-[#635c67] leading-tight text-center py-1">
         PAPELERÍA QUE HACE HISTORIAS
       </p>
     </header>
 
     <!-- 2. GREETING & DETALLES DEL EVENTO -->
-    <div class="my-auto flex flex-col items-center justify-center px-2 py-1 gap-2 shrink-0 ">
-      <h1 class="font-display text-[#b9637c] pin font-normal leading-none mt-1 text-center whitespace-nowrap" style="font-size: clamp(1.75rem, 10vw, 3rem);">
+    <div class="my-auto flex flex-col items-center justify-center px-3 py-1 gap-1.5 shrink-0">
+      <h1 class="font-display text-[#b9637c] pin font-normal leading-none mt-1 text-center whitespace-nowrap" style="font-size: clamp(1.75rem, 9.5vw, 2.85rem);">
         Hola, ${escapeHTML(greetingName)}
       </h1>
-<img
+      <img
         src="/assets/separador.webp"
         alt="Art & Print"
-        style="width:60vw;  height: auto; max-height: 35svh; object-fit: contain;"
-        class="drop-shadow-sm select-none pt-2"
+        style="width: 56vw; height: auto; max-height: 28svh; object-fit: contain;"
+        class="drop-shadow-sm select-none pt-1"
       >
-      <p class="mt-2 font-sans text-[clamp(14px,4.5vw,22px)] text-[#5f5863] leading-relaxed text-center">
-        ${homeWelcomeMessage(state.category, categoryTitle)}
-      </p>
+      <div class="mt-1.5 max-w-[340px] text-center">
+        ${homeWelcomeMessage(state.category, categoryTitle, honoreeName)}
+      </div>
     </div>
 
     <!-- 3. ILUSTRACIÓN (BODA.WEBP) + BOTÓN COMENZAR -->
@@ -268,8 +268,8 @@ function renderHome() {
       <img
         src="${illustrationSrc}"
         alt="${escapeHTML(categoryTitle)}"
-        style="width: 75%; height: auto; max-height: 25svh; object-fit: contain;"
-        class="drop-shadow-sm select-none pointer-events-none "
+        style="width: 72%; height: auto; max-height: 23svh; object-fit: contain;"
+        class="drop-shadow-sm select-none pointer-events-none"
       >
 
       <button
@@ -865,14 +865,23 @@ function categoryArticle(category) {
   return category;
 }
 
-function homeWelcomeMessage(category, categoryTitle) {
+function homeWelcomeMessage(category, categoryTitle, honoreeName) {
   const categoryKey = normalizeCategory(category?.slug || category?.nombre);
+  const honoreeBlock = honoreeName
+    ? `<span class="mt-1 block font-display text-[clamp(1.45rem,6.5vw,2.15rem)] leading-tight text-[#b9637c] pin">${escapeHTML(honoreeName)}</span>`
+    : "";
 
   if (categoryKey.includes("esquel") || categoryKey === "varios") {
-    return "Hemos preparado una selecci\u00f3n especial de versos y frases para honrar la memoria de su ser querido.";
+    return honoreeName
+      ? `<p class="font-sans text-[clamp(14px,4.2vw,18px)] text-[#5f5863] leading-relaxed">Hemos preparado una selección especial de versos y frases para honrar la memoria de</p>${honoreeBlock}`
+      : `<p class="font-sans text-[clamp(14px,4.2vw,18px)] text-[#5f5863] leading-relaxed">Hemos preparado una selección especial de versos y frases para honrar la memoria de su ser querido.</p>`;
   }
 
-  return `Hemos preparado una selecci\u00f3n de <br> versos para su invitaci\u00f3n de <span class="text-[#b9637c]">${escapeHTML(categoryTitle)}</span>`;
+  if (honoreeName) {
+    return `<p class="font-sans text-[clamp(14px,4.2vw,18px)] text-[#5f5863] leading-relaxed">Hemos preparado una selección de versos para ${escapeHTML(eventArticle(categoryTitle))} de</p>${honoreeBlock}`;
+  }
+
+  return `<p class="font-sans text-[clamp(14px,4.2vw,18px)] text-[#5f5863] leading-relaxed">Hemos preparado una selección de versos para su invitación de <span class="text-[#b9637c]">${escapeHTML(categoryTitle)}</span></p>`;
 }
 
 function getFirstName(value) {
